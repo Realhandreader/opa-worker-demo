@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+coverage/
+*.log
+bundle.tar.gz
+.DS_Store

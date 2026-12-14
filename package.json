@@ -1,0 +1,26 @@
+{
+  "name": "opa-worker-demo",
+  "version": "1.0.0",
+  "description": "Local policy decisions with OPA WebAssembly and Cloudflare Workers",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "demo": "node demo/show.mjs",
+    "types": "wrangler types",
+    "check": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "@open-policy-agent/opa-wasm": "^1.10.0"
+  },
+  "private": true
+}

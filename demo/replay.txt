@@ -1,0 +1,42 @@
+
+1/7  Анонс
+POST http://127.0.0.1:8787/
+{"classification":"public"}
+HTTP 200  
+{"allow":true}
+
+2/7  Внутрішній звіт
+POST http://127.0.0.1:8787/
+{"classification":"confidential"}
+HTTP 200  
+{"allow":false}
+
+3/7  Без мітки
+POST http://127.0.0.1:8787/
+{}
+HTTP 200  
+{"allow":false}
+
+4/7  Змінимо регістр
+POST http://127.0.0.1:8787/
+{"classification":"PUBLIC"}
+HTTP 200  
+{"allow":false}
+
+5/7  Незавершений JSON
+POST http://127.0.0.1:8787/
+{"classification":
+HTTP 400  
+{"allow":false,"error":"Invalid JSON"}
+
+6/7  Інший метод
+GET http://127.0.0.1:8787/
+
+HTTP 405  Allow: POST
+Method Not Allowed
+
+7/7  Хто перевірив мітку?
+POST http://127.0.0.1:8787/
+{"classification":"public","text":"DEMO ONLY — internal draft"}
+HTTP 200  
+{"allow":true}
