@@ -56,3 +56,9 @@ test_spend if {
 test_reserve_obligation if {
 	decision.reason == "RESERVE_LIMIT" with input as sample with input.max_reserve_nusd as 99
 }
+
+test_live_attempts if {
+	decision.allow with input as sample with input.profile as "test" with input.attempts as 29
+	decision.reason == "SESSION_QUOTA" with input as sample with input.profile as "test" with input.attempts as 30
+	not decision.allow with input as sample with input.profile as "invalid"
+}

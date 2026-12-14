@@ -125,7 +125,7 @@ it.each([
   const data=await res.json();
   expect(data.trace.comparison).toEqual({v1:true,v2:status===200});
   expect(data.trace.steps.map((s:{status:string})=>s.status)).toEqual(
-    ["PASS","PASS","PASS",...(status===200?["ALLOW","PASS","PASS","PASS","PASS","ALLOW",...Array(4).fill("PASS")]:["DENY",...Array(9).fill("SKIP")])]);
+    ["PASS","PASS","PASS",...(status===200?["ALLOW","PASS","PASS","PASS","PASS","ALLOW","ALLOW",...Array(4).fill("PASS")]:["DENY",...Array(10).fill("SKIP")])]);
   expect(JSON.stringify(data.trace)).not.toContain(token);
   expect(get).toHaveBeenCalledTimes(status===200?1:0);
   expect(send).toHaveBeenCalledTimes(status===200?1:0);

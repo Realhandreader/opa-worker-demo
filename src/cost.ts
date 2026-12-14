@@ -9,7 +9,7 @@ export function estimate(prompt:number, completion:number) {
 }
 
 export type Session = { remaining:number; attempts:number };
-type RequestCost = {abac:boolean; input_bytes:number; max_tokens:number; wrapper_bytes?:number; max_reserve_nusd?:number};
+type RequestCost = {abac:boolean; input_bytes:number; max_tokens:number; wrapper_bytes?:number; max_reserve_nusd?:number; profile?:"test"|"demo"};
 type Result = {status:number; usage?:{prompt_tokens:number; completion_tokens:number}; error?:{message?:string}};
 export async function authorizeCost(session:Session, request:RequestCost,
     evaluate:(input:unknown)=>unknown, send:()=>Promise<Result>,

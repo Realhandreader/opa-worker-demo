@@ -1,0 +1,638 @@
+{
+  "simulation": true,
+  "inference_calls": 0,
+  "results": [
+    {
+      "scenario": "public",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": true,
+        "route": "cloud",
+        "reason": "CLOUD_APPROVED",
+        "risk": {
+          "level": "low"
+        },
+        "eligible": {
+          "cloud": true,
+          "local": true
+        },
+        "obligations": {
+          "validate_output": true,
+          "require_review": false,
+          "route": "cloud",
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "gateway": "demo-budget-gateway",
+          "max_tokens": 80,
+          "max_reserve_nusd": 300000,
+          "collect_log": false,
+          "skip_cache": true
+        }
+      }
+    },
+    {
+      "scenario": "budget",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": false,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": true,
+        "route": "local",
+        "reason": "CLOUD_BUDGET_EXHAUSTED",
+        "risk": {
+          "level": "low"
+        },
+        "eligible": {
+          "cloud": true,
+          "local": true
+        },
+        "obligations": {
+          "validate_output": true,
+          "require_review": false,
+          "route": "local",
+          "model": "internal-llm",
+          "max_tokens": 150
+        }
+      }
+    },
+    {
+      "scenario": "offline",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": false,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": true,
+        "route": "local",
+        "reason": "CLOUD_UNAVAILABLE",
+        "risk": {
+          "level": "low"
+        },
+        "eligible": {
+          "cloud": true,
+          "local": true
+        },
+        "obligations": {
+          "validate_output": true,
+          "require_review": false,
+          "route": "local",
+          "model": "internal-llm",
+          "max_tokens": 150
+        }
+      }
+    },
+    {
+      "scenario": "exhausted",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": false,
+          "budget_available": false,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "NO_AVAILABLE_ROUTE",
+        "risk": {
+          "level": "low"
+        },
+        "eligible": {
+          "cloud": true,
+          "local": true
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "internal",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "internal",
+          "signature_valid": true,
+          "department": "finance"
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "internal-llm",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "summarize"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": true,
+        "route": "local",
+        "reason": "LOCAL_ONLY",
+        "risk": {
+          "level": "moderate"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": true
+        },
+        "obligations": {
+          "validate_output": true,
+          "require_review": false,
+          "route": "local",
+          "model": "internal-llm",
+          "max_tokens": 150
+        }
+      }
+    },
+    {
+      "scenario": "local_down",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "internal",
+          "signature_valid": true,
+          "department": "finance"
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "internal-llm",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": false,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "summarize"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "NO_AVAILABLE_ROUTE",
+        "risk": {
+          "level": "moderate"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": true
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "wrong_team",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "engineering",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "internal",
+          "signature_valid": true,
+          "department": "finance"
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "internal-llm",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "summarize"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "POLICY_DENIED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "confidential",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "confidential",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "POLICY_DENIED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "restricted",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "restricted",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "POLICY_DENIED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "invalid_signature",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": false
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "POLICY_DENIED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "no_mfa",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": false
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "POLICY_DENIED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "unmanaged",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": false,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "POLICY_DENIED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "unknown",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "unknown",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "POLICY_DENIED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "review",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true,
+          "require_review": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": true
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "REVIEW_REQUIRED",
+        "risk": {
+          "level": "high"
+        },
+        "eligible": {
+          "cloud": false,
+          "local": false
+        },
+        "obligations": {}
+      }
+    },
+    {
+      "scenario": "output_down",
+      "input": {
+        "subject": {
+          "role": "employee",
+          "department": "finance",
+          "mfa": true
+        },
+        "resource": {
+          "classification": "public",
+          "signature_valid": true
+        },
+        "environment": {
+          "managed_device": true,
+          "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+          "local_model": "internal-llm"
+        },
+        "state": {
+          "cloud_available": true,
+          "local_available": true,
+          "budget_available": true,
+          "output_ready": false
+        },
+        "action": "translate"
+      },
+      "decision": {
+        "version": "routing.v1",
+        "allow": false,
+        "route": "deny",
+        "reason": "OUTPUT_UNAVAILABLE",
+        "risk": {
+          "level": "low"
+        },
+        "eligible": {
+          "cloud": true,
+          "local": true
+        },
+        "obligations": {}
+      }
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {loadPolicy} from '@open-policy-agent/opa-wasm'
 import {authorizeCost,amount,labModel} from '../src/cost.ts'
 import {DatabaseSync} from 'node:sqlite'
-import {claimSql} from '../src/cost-db.ts'
+import {budgetSql,stage} from '../src/cost-db.ts'
 import {verdict} from './trace.mjs'
 
 const args = process.argv.slice(2)
@@ -29,7 +29,7 @@ const permitted = abac({
 assert.equal(permitted,true)
 const db = new DatabaseSync(':memory:')
 db.exec(await readFile(new URL('./cost-schema.sql',import.meta.url),'utf8'))
-const statement = db.prepare(claimSql)
+const statement = db.prepare(budgetSql(stage))
 const claim = async reserve=>statement.get(reserve)??null
 const fresh = () => ({remaining:1_000_000,attempts:0})
 const session = fresh()

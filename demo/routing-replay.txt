@@ -1,0 +1,85 @@
+Risk-Based AI Routing · FULLY OFFLINE FIXTURES
+
+A · Бюджет доступний
+
+  TRACE 96249d77-d5fc-4d23-94d8-247af510c7ee
+  01 Request validation       PASS
+  02 JWS verification         PASS
+  03 Registry verification    PASS
+  04 ABAC candidates          PASS
+  05 Policy Obligations       PASS
+  06 Risk assessment          LOW
+  07 Cloud eligibility        ELIGIBLE
+  08 Local eligibility        ELIGIBLE
+  09 Cloud budget             WITHIN_BUDGET
+  10 Local model health       PASS
+  11 Routing decision         CLOUD
+  12 Inference                SIMULATED
+  13 Output validation        PASS
+  14 Output policy            ALLOW
+  15 Release                  PASS
+  Risk: LOW · VERIFIED_LABEL, MANAGED_DEVICE, MFA_VERIFIED, ABAC_AUTHORIZED
+  CLOUD: ELIGIBLE / READY
+  LOCAL: ELIGIBLE / READY
+  Cloud reservation: 291873 nUSD · WITHIN_BUDGET
+  v3 shadow: cloud · v4: CLOUD
+  Wire routing.v1: CLOUD / CLOUD_APPROVED · low
+  Final route: CLOUD · Reason: CLOUD_READY
+  Calls: cloud simulated=1 cloud real=0 local=0 · Cloud estimate: 0 nUSD
+  RELEASED · Відкрита майстерня починається у п’ятницю о 10:00.
+
+B · Бюджет вичерпано
+
+  TRACE ebb3485b-5018-4d39-98c6-b27e49defa66
+  01 Request validation       PASS
+  02 JWS verification         PASS
+  03 Registry verification    PASS
+  04 ABAC candidates          PASS
+  05 Policy Obligations       PASS
+  06 Risk assessment          LOW
+  07 Cloud eligibility        ELIGIBLE
+  08 Local eligibility        ELIGIBLE
+  09 Cloud budget             BUDGET_EXHAUSTED
+  10 Local model health       PASS
+  11 Routing decision         LOCAL
+  12 Inference                SIMULATED
+  13 Output validation        PASS
+  14 Output policy            ALLOW
+  15 Release                  PASS
+  Risk: LOW · VERIFIED_LABEL, MANAGED_DEVICE, MFA_VERIFIED, ABAC_AUTHORIZED
+  CLOUD: ELIGIBLE / CLOUD_BUDGET_EXHAUSTED
+  LOCAL: ELIGIBLE / READY
+  Cloud reservation: 291873 nUSD · BUDGET_EXHAUSTED
+  v3 shadow: cloud · v4: LOCAL
+  Wire routing.v1: LOCAL / CLOUD_BUDGET_EXHAUSTED · low
+  Final route: LOCAL · Reason: CLOUD_BUDGET_EXHAUSTED
+  Calls: cloud simulated=0 cloud real=0 local=1 · Cloud estimate: 0 nUSD
+  RELEASED · Відкрита майстерня починається у п’ятницю о 10:00.
+
+C · Бюджет вичерпано, локальна модель умовно недоступна
+
+  TRACE 8c760c5b-0a85-446b-bee9-bf5acd04ff90
+  01 Request validation       PASS
+  02 JWS verification         PASS
+  03 Registry verification    PASS
+  04 ABAC candidates          PASS
+  05 Policy Obligations       PASS
+  06 Risk assessment          LOW
+  07 Cloud eligibility        ELIGIBLE
+  08 Local eligibility        ELIGIBLE
+  09 Cloud budget             BUDGET_EXHAUSTED
+  10 Local model health       UNAVAILABLE
+  11 Routing decision         DENY
+  12 Inference                SKIP
+  13 Output validation        SKIP
+  14 Output policy            SKIP
+  15 Release                  SKIP
+  Risk: LOW · VERIFIED_LABEL, MANAGED_DEVICE, MFA_VERIFIED, ABAC_AUTHORIZED
+  CLOUD: ELIGIBLE / CLOUD_BUDGET_EXHAUSTED
+  LOCAL: ELIGIBLE / LOCAL_UNAVAILABLE
+  Cloud reservation: 291873 nUSD · BUDGET_EXHAUSTED
+  v3 shadow: cloud · v4: DENY
+  Wire routing.v1: DENY / NO_AVAILABLE_ROUTE · low
+  Final route: DENY · Reason: NO_AUTHORIZED_AVAILABLE_ROUTE
+  Calls: cloud simulated=0 cloud real=0 local=0 · Cloud estimate: 0 nUSD
+  NO_AUTHORIZED_AVAILABLE_ROUTE

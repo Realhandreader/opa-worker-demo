@@ -12,7 +12,14 @@ uint(n) if {
 	floor(n) == n
 }
 
+attempt_limit := 30 if {
+	input.profile == "test"
+} else := 10 if {
+	object.get(input, "profile", "demo") == "demo"
+}
+
 valid if {
+	attempt_limit > 0
 	input.gateway == "demo-budget-gateway"
 	input.model == "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 	input.operation == "translate"
@@ -40,7 +47,7 @@ decision := {"allow": false, "reason": "INPUT_LIMIT"} if {
 	input.reserve > input.max_reserve_nusd
 } else := {"allow": false, "reason": "SESSION_QUOTA"} if {
 	valid
-	input.attempts >= 10
+	input.attempts >= attempt_limit
 } else := {"allow": false, "reason": "BUDGET_EXHAUSTED"} if {
 	valid
 	input.reserve > input.remaining

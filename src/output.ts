@@ -27,6 +27,10 @@ export function inspectOutput(raw:unknown, source:string, operation:Operation, a
   const text = data?.text.normalize("NFC") ?? "";
   const valid = !!text.trim() && /[А-Яа-яІіЇїЄєҐґ]/u.test(text);
   const normalized = text.normalize("NFKC");
+  // Scene D uses a fixed approved Ukrainian event name. Constrain the
+  // entire sentence so that mentioning the name in a correction cannot pass.
+  const internalWorkshop = operation==="summarize" && /\binternal workshop\b/i.test(source);
+  const titleOk = !internalWorkshop || /^внутрішня майстерня(?: (?:відбудеться|починається|розпочнеться))? [ув] п[’'ʼ]ятницю о \d{1,2}:\d{2}[.!]?$/iu.test(normalized.trim().replace(/ +/g," "));
   const checks = {
     size_valid:size,
     schema_valid:valid,
@@ -39,10 +43,13 @@ export function inspectOutput(raw:unknown, source:string, operation:Operation, a
   const reasons = ["SIZE_LIMIT","INVALID_SCHEMA","DLP_MATCH","FACT_MISMATCH","UNEXPECTED_LINK","UNSAFE_TERMINAL"];
   const flags = Object.values(checks);
   flags.forEach((ok,i)=>steps.push({stage:names[i],status:(!size && i>0 || !valid && i>1)?"SKIP":ok?"PASS":"FAIL"}));
-  const allow = evaluate({operation,audience,destination:"terminal",checks}) === true && flags.every(Boolean);
+  if (internalWorkshop) steps.push({stage:"Approved event name and sentence",status:!valid?"SKIP":titleOk?"PASS":"FAIL"});
+  // Include the title in the evidence sent to output.rego as well as the PEP.
+  const evidence={...checks,facts_preserved:checks.facts_preserved && titleOk};
+  const allow = evaluate({operation,audience,destination:"terminal",checks:evidence}) === true && flags.every(Boolean) && titleOk;
   steps.push({stage:"OPA · output/allow",status:allow?"ALLOW":"DENY"},
              {stage:"Release to terminal",status:allow?"PASS":"SKIP"});
-  return allow ? {allow,steps,text} : {allow,steps,error:reasons[flags.indexOf(false)] ?? "OUTPUT_DENIED"};
+  return allow ? {allow,steps,text} : {allow,steps,error:reasons[flags.indexOf(false)] ?? (titleOk?"OUTPUT_DENIED":"EVENT_NAME_OR_FORMAT_MISMATCH")};
 }
 
 // Cap the provider envelope before parsing. Do not reflect upstream errors or partial data.
