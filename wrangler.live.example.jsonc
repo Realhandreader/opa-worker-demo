@@ -1,0 +1,28 @@
+{
+  "name": "opa-gateway-demo",
+  "main": "src/gateway.ts",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "MODE": "cloudflare",
+    "ACCOUNT_ID": "YOUR_ACCOUNT_ID",
+    "GATEWAY_ID": "YOUR_GATEWAY_ID"
+  },
+  "account_id": "YOUR_ACCOUNT_ID",
+  "d1_databases": [
+    {
+      "binding": "LABELS",
+      "database_name": "opa-stand-labels",
+      "database_id": "YOUR_DATABASE_ID",
+      "remote": true
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "DOCS",
+      "bucket_name": "opa-stand-docs",
+      "remote": true
+    }
+  ]
+}

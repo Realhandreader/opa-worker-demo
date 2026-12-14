@@ -6,5 +6,7 @@ node_modules/
 .env.*
 coverage/
 *.log
-bundle.tar.gz
+wrangler.live.jsonc
+
 .DS_Store
+bundle.tar.gz

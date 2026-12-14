@@ -21,29 +21,22 @@ npm run demo
 
 Enter надсилає запит або переходить до наступної сцени. Для всіх семи запитів без пауз виконайте `npm run demo -- --auto`. [Сценарій і джерела](demo/README.md) · [Запис відповідей](demo/replay.txt)
 
-## Один запит вручну
+## Повний показ
 
-```sh
-curl -i -H 'Content-Type: application/json' \
-  -d '{"classification":"confidential"}' http://127.0.0.1:8787/
-```
+Після запуску `npm run dev` використайте другий термінал.
 
-Очікуйте HTTP 200 і `{"allow":false}`. Замініть confidential на public для дозволу. Пошкоджений JSON повертає 400, методи крім POST — 405, помилка рушія — 500.
+| Команда | Результат |
+|---|---|
+| `npm run demo:compare` | 11 пар рішень Rego v1 і ABAC v2 |
+| `npm run demo:jws` | 7 сцен Ed25519 із трасуванням і тестовим перекладом |
+| `npm run demo:output` | 7 автономних перевірок відповіді без мережі |
 
-**Межі прикладу.** [Правило](policies/policy.rego) перевіряє лише точний рядок public у полі classification. Мітку задає клієнт. [Worker](src/index.ts) не аналізує текст, не викликає модель і не контролює подальшу передачу документа. Використовуйте синтетичні дані. Для реального застосування потрібні довірені мітки й шлюз, який зупинить передачу за відмови або помилки.
+Для інтерактивного показу — `node demo/live-jws.mjs --mock`. Реєстр, документи, MFA й відповіді моделі синтетичні. Підписи та рішення Wasm обчислюються під час запуску.
 
-## Перевірка й оновлення
+[План презентації](demo/presentation-plan.md) · [Інструкція Pop!_OS](demo/pop-os.md) · [Власний Cloudflare](demo/setup.md)
 
-- `npm test` запускає [інтеграційні тести](tests/integration/policy.test.ts) на зібраному Wasm.
-- `npm run check` перевіряє типи Worker. Після змін конфігурації оновіть декларації через `npm run types`.
-- Готовий [модуль](build/policy.wasm) уже в репозиторії. Для зміни правила потрібен [OPA CLI](https://www.openpolicyagent.org/docs/wasm) версії 1.x. З кореня виконайте
+## Перевірка
 
-```sh
-opa test policies -v
-opa eval -d policies/policy.rego -i input.json 'data.security.allow'
-opa build -t wasm -e security/allow -o bundle.tar.gz policies/policy.rego
-tar -xzf bundle.tar.gz -C build
-npm test
-```
+`npm test` запускає Vitest, `npm run check` перевіряє типи. З OPA CLI 1.x виконайте `npm run test:policy`, `npm run build:policy` та `npm run build:demo`.
 
-Перезапустіть локальний сервер після зміни Wasm. Вихідний файл правила розташований у policies, каталог build містить результат компіляції.
+POST /v1/decide приймає {"labels":["public","local_only"]} і повертає маршрут local. У /v1/demo-infer за замовчуванням немає доступу до AI. Для автономного показу цей маршрут не потрібний.

@@ -1,0 +1,30 @@
+import type { OutputStep } from "./output";
+export type Step = { stage: string; status: "PASS" | "ALLOW" | "DENY" | "STOP" | "ERROR" | "SKIP" };
+export function decisionTrace(request: Request, mock: boolean) {
+  const enabled = request.headers.get("X-Demo-Trace") === "1";
+  const steps: Step[] = [
+    "Request", "JWS · Ed25519 / iss / aud / exp / ID",
+    mock ? "Fixture" : "D1 · label + digest", "OPA v2 · ABAC", "Configuration",
+    mock ? "Fixture bytes" : "R2 · GET", "SHA-256 / UTF-8", mock ? "Fixture" : "AI Gateway", "Response format", "Output evaluator"
+  ].map(stage => ({stage, status:"SKIP"}));
+  let index = 0;
+  const trace = {output:[] as OutputStep[], cloudDlp:mock ? "N/A" : "UNVERIFIED",id:crypto.randomUUID(), steps, comparison:undefined as undefined | {v1:boolean;v2:boolean}};
+  function reply(data:object, status:number) {
+    return Response.json(enabled ? {...data,trace} : data,{status,headers:{"Cache-Control":"no-store"}});
+  }
+  return {
+    enabled, trace,
+    pass(status: "PASS" | "ALLOW" = "PASS") { steps[index++].status = status; },
+    fail(status:number,error:string) {
+      steps[index].status = status >= 500 ? "ERROR" : error === "Policy denied" ? "DENY" : "STOP";
+      return reply({allow:false,error},status);
+    },
+    release(result:{steps:OutputStep[];text?:string;error?:string}, mode:string) {
+      steps[index].status = "PASS";
+      trace.output = result.steps;
+      return result.text ? reply({allow:true,mode,response:result.text},200)
+        : reply({allow:false,error:result.error},403);
+    },
+
+  };
+}

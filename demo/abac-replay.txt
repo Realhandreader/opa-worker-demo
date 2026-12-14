@@ -1,0 +1,166 @@
+  Публічний анонс · переклад            v1 ALLOW   →   v2 ALLOW
+  Без MFA                               v1 ALLOW   →   v2 DENY
+  Некерований пристрій                  v1 ALLOW   →   v2 DENY
+  Гість                                 v1 ALLOW   →   v2 DENY
+  Немає підтвердженого підпису          v1 ALLOW   →   v2 DENY
+  Підсумок замість перекладу            v1 ALLOW   →   v2 DENY
+  Інша модель                           v1 ALLOW   →   v2 DENY
+  Внутрішній підсумок · свій відділ     v1 DENY    →   v2 ALLOW
+  Інший відділ                          v1 DENY    →   v2 DENY
+  Внутрішній текст у хмару              v1 DENY    →   v2 DENY
+  Конфіденційний документ               v1 DENY    →   v2 DENY
+
+1/7  Без підпису
+POST /ai  document_id=announcement
+
+  DECISION TRACE   10855c8a
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    STOP
+  03   D1 · label + digest                     SKIP
+  04   OPA v2 · ABAC                           SKIP
+  05   Configuration                           SKIP
+  06   R2 · GET                                SKIP
+  07   SHA-256 / UTF-8                         SKIP
+  INFERENCE  ·  Cloud DLP UNVERIFIED
+  08   AI Gateway                              SKIP
+  09   Response format                         SKIP
+  10   Output evaluator                        SKIP
+
+HTTP 403 · JWS required
+
+2/7  Змінили confidential на public після підписання
+POST /ai  document_id=draft
+Ed25519 · public · SHA-256 faa611a4815f…
+
+  DECISION TRACE   9b402d62
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    STOP
+  03   D1 · label + digest                     SKIP
+  04   OPA v2 · ABAC                           SKIP
+  05   Configuration                           SKIP
+  06   R2 · GET                                SKIP
+  07   SHA-256 / UTF-8                         SKIP
+  INFERENCE  ·  Cloud DLP UNVERIFIED
+  08   AI Gateway                              SKIP
+  09   Response format                         SKIP
+  10   Output evaluator                        SKIP
+
+HTTP 403 · Invalid JWS
+
+3/7  Строк погодження минув
+POST /ai  document_id=announcement
+Ed25519 · public · SHA-256 c76ccf3347a2…
+
+  DECISION TRACE   175fe6b3
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    STOP
+  03   D1 · label + digest                     SKIP
+  04   OPA v2 · ABAC                           SKIP
+  05   Configuration                           SKIP
+  06   R2 · GET                                SKIP
+  07   SHA-256 / UTF-8                         SKIP
+  INFERENCE  ·  Cloud DLP UNVERIFIED
+  08   AI Gateway                              SKIP
+  09   Response format                         SKIP
+  10   Output evaluator                        SKIP
+
+HTTP 403 · JWS expired
+
+4/7  Інша підписана версія — 11:00 замість 10:00
+POST /ai  document_id=announcement
+Ed25519 · public · SHA-256 80fe8f067d5f…
+
+  DECISION TRACE   6efd732d
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    PASS
+  03   D1 · label + digest                     STOP
+  04   OPA v2 · ABAC                           SKIP
+  05   Configuration                           SKIP
+  06   R2 · GET                                SKIP
+  07   SHA-256 / UTF-8                         SKIP
+  INFERENCE  ·  Cloud DLP UNVERIFIED
+  08   AI Gateway                              SKIP
+  09   Response format                         SKIP
+  10   Output evaluator                        SKIP
+
+HTTP 403 · Registry mismatch
+
+5/7  Чинний підпис, закрита чернетка
+POST /ai  document_id=draft
+Ed25519 · confidential · SHA-256 faa611a4815f…
+
+  DECISION TRACE   ac570a59
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    PASS
+  03   D1 · label + digest                     PASS
+  04   OPA v2 · ABAC                           DENY
+  05   Configuration                           SKIP
+  06   R2 · GET                                SKIP
+  07   SHA-256 / UTF-8                         SKIP
+  INFERENCE  ·  Cloud DLP UNVERIFIED
+  08   AI Gateway                              SKIP
+  09   Response format                         SKIP
+  10   Output evaluator                        SKIP
+
+  v1 · rule only  DENY    →   v2 · enforced  DENY
+
+HTTP 403 · Policy denied
+
+6/7  Публічний анонс без MFA
+POST /ai  document_id=announcement
+Ed25519 · public · SHA-256 c76ccf3347a2…
+
+  DECISION TRACE   e26a6a31
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    PASS
+  03   D1 · label + digest                     PASS
+  04   OPA v2 · ABAC                           DENY
+  05   Configuration                           SKIP
+  06   R2 · GET                                SKIP
+  07   SHA-256 / UTF-8                         SKIP
+  INFERENCE  ·  Cloud DLP UNVERIFIED
+  08   AI Gateway                              SKIP
+  09   Response format                         SKIP
+  10   Output evaluator                        SKIP
+
+  v1 · rule only  ALLOW   →   v2 · enforced  DENY
+
+HTTP 403 · Policy denied
+
+7/7  Чинний підпис, публічний анонс
+POST /ai  document_id=announcement
+Ed25519 · public · SHA-256 c76ccf3347a2…
+
+  DECISION TRACE   4178f061
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    PASS
+  03   D1 · label + digest                     PASS
+  04   OPA v2 · ABAC                           ALLOW
+  05   Configuration                           PASS
+  06   R2 · GET                                PASS
+  07   SHA-256 / UTF-8                         PASS
+  INFERENCE  ·  Cloud DLP UNVERIFIED
+  08   AI Gateway                              PASS
+  09   Response format                         PASS
+  10   Output evaluator                        PASS
+  OUTPUT
+  11   Size                                    PASS
+  12   JSON schema / uk                        PASS
+  13   Local DLP                               PASS
+  14   Time / weekday / numbers                PASS
+  15   Links                                   PASS
+  16   Terminal controls                       PASS
+  17   OPA · output/allow                      ALLOW
+  18   Release to terminal                     PASS
+
+  v1 · rule only  ALLOW   →   v2 · enforced  ALLOW
+  Output          ALLOW   ·   Released: YES
+
+HTTP 200 · Відкрита майстерня починається о 10:00 у п'ятницю

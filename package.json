@@ -1,13 +1,23 @@
 {
   "name": "opa-worker-demo",
   "version": "1.0.0",
-  "description": "Local policy decisions with OPA WebAssembly and Cloudflare Workers",
+  "description": "Policy as Code with OPA, WebAssembly and Cloudflare Workers",
   "scripts": {
+    "dev": "bash demo/mock.sh",
+    "build:policy": "bash scripts/build-policy.sh",
+    "typecheck": "tsc --noEmit",
+    "test:policy": "opa test policies -v",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
     "test": "vitest run",
-    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
     "demo": "node demo/show.mjs",
-    "types": "wrangler types",
-    "check": "tsc --noEmit"
+    "demo:gateway": "bash demo/mock.sh",
+    "demo:compare": "node demo/compare.mjs --auto",
+    "demo:output": "node demo/local-output.mjs --auto",
+    "demo:jws": "node demo/live-jws.mjs --mock --auto",
+    "check": "tsc --noEmit",
+    "build:demo": "bash demo/build-legacy.sh && bash demo/build-abac.sh && bash demo/build-output.sh",
+    "types": "wrangler types"
   },
   "keywords": [],
   "author": "",
@@ -20,7 +30,9 @@
     "wrangler": "^4.171.0"
   },
   "dependencies": {
-    "@open-policy-agent/opa-wasm": "^1.10.0"
+    "@open-policy-agent/opa-wasm": "^1.10.0",
+    "jose": "^6.3.1",
+    "zod": "^4.6.6"
   },
   "private": true
 }

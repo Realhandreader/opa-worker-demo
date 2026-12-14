@@ -1,0 +1,8 @@
+{
+  "name": "opa-gateway-demo",
+  "main": "src/gateway.ts",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "MODE": "mock" }
+}

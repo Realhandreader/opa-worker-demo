@@ -1,0 +1,11 @@
+[
+  {"name":"public","input":{"labels":["public"]},"expected":{"route":"cloud","reason":"all_documents_public"}},
+  {"name":"local only","input":{"labels":["local_only"]},"expected":{"route":"local","reason":"local_only_in_context"}},
+  {"name":"mixed","input":{"labels":["public","local_only"]},"expected":{"route":"local","reason":"local_only_in_context"}},
+  {"name":"missing","input":{},"expected":{"route":"deny","reason":"unverified_label"}},
+  {"name":"unlabelled beats local","input":{"labels":["local_only",null]},"expected":{"route":"deny","reason":"unverified_label"}},
+  {"name":"unknown","input":{"labels":["unknown"]},"expected":{"route":"deny","reason":"unverified_label"}},
+  {"name":"empty","input":{"labels":[]},"expected":{"route":"deny","reason":"unverified_label"}},
+  {"name":"wrong type","input":{"labels":"public"},"expected":{"route":"deny","reason":"unverified_label"}},
+  {"name":"too many","input":{"labels":["public","public","public","public","public","public","public","public","public"]},"expected":{"route":"deny","reason":"unverified_label"}}
+]

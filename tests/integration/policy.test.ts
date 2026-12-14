@@ -69,3 +69,30 @@ describe("Policy Worker", () => {
     });
   });
 });
+import cases from "../decision-cases.json";
+import { readDecision } from "../../src/index";
+
+describe("Shared native OPA and Worker decisions", () => {
+  it.each(cases)("$name", async ({ input, expected }) => {
+    const request = new Request("http://localhost/v1/decide", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    const response = await worker.fetch(request);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(expected);
+  });
+
+  it("rejects extra fields on the label-only endpoint", async () => {
+    const response = await worker.fetch(new Request("http://localhost/v1/decide", {
+      method: "POST",
+      body: JSON.stringify({ labels: ["public"], prompt: "synthetic" }),
+    }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ route: "deny" });
+  });
+
+  it.each([undefined, [{result:false}], [{result:[]}], [{result:{route:"cloud",reason:"wrong"}}]])(
+    "rejects malformed Wasm result %#", (value) => expect(() => readDecision(value)).toThrow()
+  );
+});
