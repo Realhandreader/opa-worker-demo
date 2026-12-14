@@ -7,6 +7,7 @@ import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import { loadPolicy } from '@open-policy-agent/opa-wasm'
 import { verifyApproval } from '../src/approval.ts'
 import { inspectOutput, jsonSchema, instructions, readEnvelope } from '../src/output.ts'
+import { readObligations } from '../src/obligations.ts'
 import { printTrace } from './trace.mjs'
 
 const live = process.argv.includes('--ollama')
@@ -27,6 +28,7 @@ const fixtures = [
 ]
 async function policy(name) {
   const wasm = await loadPolicy(await readFile(new URL('../build/'+name+'.wasm',import.meta.url)))
+  if (name==="abac") return input=>readObligations(wasm.evaluate(input,"abac/decision"))
   return input => {
     const result = wasm.evaluate(input)
     assert.equal(result.length,1)
@@ -34,12 +36,12 @@ async function policy(name) {
     return result[0].result
   }
 }
-async function ollama() {
+async function ollama(maxTokens) {
   if (!model || !/^[a-zA-Z0-9._:-]+$/.test(model) || /cloud/i.test(model)) throw Error('Local model required')
   const res = await fetch('http://127.0.0.1:11434/api/chat',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(90000),
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({model,stream:false,format:jsonSchema,options:{temperature:0,num_predict:150},
+    body:JSON.stringify({model,stream:false,format:jsonSchema,options:{temperature:0,num_predict:maxTokens},
       messages:[{role:'system',content:'Summarize the workshop announcement. '+instructions},{role:'user',content:document}]})
   })
   if (!res.ok) throw Error('Ollama unavailable')
@@ -70,15 +72,17 @@ try {
     const approval = await verifyApproval(token,x,registry.id)
     check('JWS · Ed25519',!approval.error)
     check('Local registry',approval.classification===registry.classification && approval.sha256===registry.sha256)
-    const allow = inputPolicy({subject:approval.subject,resource:{classification:registry.classification,
+    const decision = inputPolicy({subject:approval.subject,resource:{classification:registry.classification,
       department:registry.department,signature_valid:true},action:'summarize',
       environment:{managed_device:approval.managedDevice,model:'internal-llm'}})
-    check('OPA v2 · ABAC',allow,'ALLOW')
+    check('OPA v3 · ABAC',decision.allow,'ALLOW')
+    const rules = decision.obligations
+    check('Policy Obligations',rules.route==='local' && !rules.require_review)
     check('Local document · SHA-256',createHash('sha256').update(document).digest('hex')===approval.sha256)
     const inferenceIndex = steps.length
     let raw = fixture
     if (live) {
-      try { raw = await ollama() }
+      try { raw = await ollama(rules.max_tokens) }
       catch {
         console.error('STOP · Ollama недоступна або відповідь неповна. Хмарний виклик не виконувався.')
         process.exitCode=1
@@ -87,7 +91,7 @@ try {
     }
     check(live?'Ollama · loopback':'Test fixture',true)
     const result = inspectOutput(raw,document,'summarize',approval.subject.role,outputPolicy)
-    printTrace({id:randomUUID(),steps,inferenceIndex,output:result.steps})
+    printTrace({decision,id:randomUUID(),steps,inferenceIndex,output:result.steps})
     if (!live) {
       assert.equal(result.error,expected)
       assert.equal(result.allow,expected===undefined)

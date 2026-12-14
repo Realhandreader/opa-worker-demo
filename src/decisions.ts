@@ -1,3 +1,4 @@
+import { readObligations } from "./obligations";
 import { loadPolicy } from "@open-policy-agent/opa-wasm";
 import legacy from "../build/legacy.wasm";
 import abac from "../build/abac.wasm";
@@ -17,3 +18,8 @@ export async function evaluator(module: WebAssembly.Module) {
 
 export const legacyPolicy = () => evaluator(legacy);
 export const abacPolicy = () => evaluator(abac);
+
+export async function structuredPolicy() {
+  const policy = await loadPolicy(abac);
+  return (input:unknown) => readObligations(policy.evaluate(input,"abac/decision"));
+}

@@ -1,0 +1,98 @@
+
+  AI COST LAB    SIMULATION · offline    1/7
+  Переклад за достатнього бюджету
+  Сесія A   $0.001000000   Спроб 0/10   max_tokens 80
+
+  DECISION TRACE v4    827751e6
+  01  ABAC · тестовий контекст    ALLOW
+  02  Потрібний резерв             $0.000236203
+  03  OPA · cost/decision          ALLOW
+  04  SQLite · бюджет D1          1/3
+  05  Gateway                     HTTP 200
+  06  Токени / оцінка за тарифом  54 / $0.000051102
+  07  Залишок сесії               $0.000948898
+  Результат   ACCOUNTED
+
+  AI COST LAB    SIMULATION · offline    2/7
+  Ліміт генерації — 80 токенів
+  Сесія A   $0.000948898   Спроб 1/10   max_tokens 81
+
+  DECISION TRACE v4    3056dd31
+  01  ABAC · тестовий контекст    ALLOW
+  02  Потрібний резерв             $0.000238456
+  03  OPA · cost/decision          DENY
+  04  SQLite · бюджет D1          SKIP
+  05  Gateway                     SKIP
+  06  Токени / оцінка за тарифом  —
+  07  Залишок сесії               $0.000948898
+  Результат   TOKEN_LIMIT
+
+  AI COST LAB    SIMULATION · offline    3/7
+  Менше коштів, ніж потрібно для резерву
+  Окремий приклад   $0.000001000   Спроб 0/10   max_tokens 80
+
+  DECISION TRACE v4    76b117ce
+  01  ABAC · тестовий контекст    ALLOW
+  02  Потрібний резерв             $0.000236203
+  03  OPA · cost/decision          DENY
+  04  SQLite · бюджет D1          SKIP
+  05  Gateway                     SKIP
+  06  Токени / оцінка за тарифом  —
+  07  Залишок сесії               $0.000001000
+  Результат   BUDGET_EXHAUSTED
+
+  AI COST LAB    SIMULATION · offline    4/7
+  Десять спроб уже використано
+  Окремий приклад   $0.001000000   Спроб 10/10   max_tokens 80
+
+  DECISION TRACE v4    1e28806c
+  01  ABAC · тестовий контекст    ALLOW
+  02  Потрібний резерв             $0.000236203
+  03  OPA · cost/decision          DENY
+  04  SQLite · бюджет D1          SKIP
+  05  Gateway                     SKIP
+  06  Токени / оцінка за тарифом  —
+  07  Залишок сесії               $0.001000000
+  Результат   SESSION_QUOTA
+
+  AI COST LAB    SIMULATION · offline    5/7
+  Шлюз обмежив частоту
+  Сесія A   $0.000948898   Спроб 1/10   max_tokens 80
+
+  DECISION TRACE v4    b50e2804
+  01  ABAC · тестовий контекст    ALLOW
+  02  Потрібний резерв             $0.000236203
+  03  OPA · cost/decision          ALLOW
+  04  SQLite · бюджет D1          2/3
+  05  Gateway                     HTTP 429
+  06  Токени / оцінка за тарифом  —
+  07  Залишок сесії               $0.000948898
+  Результат   GATEWAY_RATE_LIMIT
+
+  AI COST LAB    SIMULATION · offline    6/7
+  Спільний бюджет шлюзу вичерпано
+  Сесія A   $0.000948898   Спроб 2/10   max_tokens 80
+
+  DECISION TRACE v4    25f06824
+  01  ABAC · тестовий контекст    ALLOW
+  02  Потрібний резерв             $0.000236203
+  03  OPA · cost/decision          ALLOW
+  04  SQLite · бюджет D1          3/3
+  05  Gateway                     HTTP 429
+  06  Токени / оцінка за тарифом  —
+  07  Залишок сесії               $0.000948898
+  Результат   GATEWAY_SPEND_CAP
+
+  AI COST LAB    SIMULATION · offline    7/7
+  Четверта спроба запису
+  Сесія A   $0.000948898   Спроб 3/10   max_tokens 80
+
+  DECISION TRACE v4    60f7feba
+  01  ABAC · тестовий контекст    ALLOW
+  02  Потрібний резерв             $0.000236203
+  03  OPA · cost/decision          ALLOW
+  04  SQLite · бюджет D1          DENY
+  05  Gateway                     SKIP
+  06  Токени / оцінка за тарифом  —
+  07  Залишок сесії               $0.000948898
+  Результат   DB_BUDGET_EXHAUSTED

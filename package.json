@@ -16,8 +16,11 @@
     "demo:output": "node demo/local-output.mjs --auto",
     "demo:jws": "node demo/live-jws.mjs --mock --auto",
     "check": "tsc --noEmit",
-    "build:demo": "bash demo/build-legacy.sh && bash demo/build-abac.sh && bash demo/build-output.sh",
-    "types": "wrangler types"
+    "build:demo": "bash demo/build-legacy.sh && bash demo/build-abac.sh && bash demo/build-output.sh && bash demo/build-cost.sh",
+    "types": "wrangler types",
+    "demo:obligations": "node demo/live-jws.mjs --mock --obligations",
+    "demo:cost": "node demo/cost.mjs",
+    "demo:cost:live": "node demo/live-jws.mjs"
   },
   "keywords": [],
   "author": "",

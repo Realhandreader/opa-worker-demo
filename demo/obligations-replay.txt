@@ -1,0 +1,93 @@
+
+1/2  Потрібне окреме погодження
+POST /ai  document_id=announcement
+Ed25519 · public · SHA-256 c76ccf3347a2…
+
+  DECISION TRACE   efb6897f
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    PASS
+  03   Fixture                                 PASS
+  04   OPA v2 · ABAC                           ALLOW
+  05   v3 · Policy Obligations                 DENY
+  06   Configuration                           SKIP
+  07   Fixture bytes                           SKIP
+  08   SHA-256 / UTF-8                         SKIP
+  COST GOVERNANCE
+  09   OPA · cost/decision                     SKIP
+  10   Budget · simulated                      SKIP
+  INFERENCE  ·  Cloud DLP N/A
+  11   Fixture                                 SKIP
+  12   Response format                         SKIP
+  13   Output evaluator                        SKIP
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": true,
+      "route": "cloud",
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "gateway": "demo-budget-gateway",
+      "max_tokens": 80,
+      "max_reserve_nusd": 300000,
+      "collect_log": false,
+      "skip_cache": true
+    }
+  }
+  PEP · REVIEW_REQUIRED → DENY   ·   output validation SKIP
+
+  v1 · rule only  ALLOW   →   v2 · ABAC  ALLOW
+
+HTTP 403 · REVIEW_REQUIRED
+
+2/2  Чинний підпис, публічний анонс
+POST /ai  document_id=announcement
+Ed25519 · public · SHA-256 c76ccf3347a2…
+
+  DECISION TRACE   3bc81544
+  INPUT
+  01   Request                                 PASS
+  02   JWS · Ed25519 / iss / aud / exp / ID    PASS
+  03   Fixture                                 PASS
+  04   OPA v2 · ABAC                           ALLOW
+  05   v3 · Policy Obligations                 PASS
+  06   Configuration                           PASS
+  07   Fixture bytes                           PASS
+  08   SHA-256 / UTF-8                         PASS
+  COST GOVERNANCE
+  09   OPA · cost/decision                     ALLOW
+  10   Budget · simulated                      PASS
+  INFERENCE  ·  Cloud DLP N/A
+  11   Fixture                                 PASS
+  12   Response format                         PASS
+  13   Output evaluator                        PASS
+  OUTPUT
+  14   Size                                    PASS
+  15   JSON schema / uk                        PASS
+  16   Local DLP                               PASS
+  17   Time / weekday / numbers                PASS
+  18   Links                                   PASS
+  19   Terminal controls                       PASS
+  20   OPA · output/allow                      ALLOW
+  21   Release to terminal                     PASS
+  Cost · ACCOUNTED   резерв $0.000291873   оцінка $0.000094748   токени 116
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "cloud",
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "gateway": "demo-budget-gateway",
+      "max_tokens": 80,
+      "max_reserve_nusd": 300000,
+      "collect_log": false,
+      "skip_cache": true
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation ALLOW
+
+  v1 · rule only  ALLOW   →   v2 · ABAC  ALLOW
+  Output          ALLOW   ·   Released: YES
+
+HTTP 200 · Майстерня у п’ятницю о 10:00.

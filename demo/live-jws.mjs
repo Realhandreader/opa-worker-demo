@@ -1,5 +1,5 @@
 // Local editor simulation. Only the final scene can invoke the model.
-import { printTrace } from "./trace.mjs"
+import { printTrace, printObligations } from "./trace.mjs"
 import { createHash, createPrivateKey } from 'node:crypto'
 import { createInterface } from 'node:readline/promises'
 import { SignJWT, base64url } from 'jose'
@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 
 const key = createPrivateKey(editorKey())
 const endpoint = new URL('http://127.0.0.1:8787/ai')
+if (process.argv.includes('--obligations')) endpoint.port = '8788'
 if (process.env.PORT) endpoint.port = process.env.PORT
 const docs = {
   announcement: ['public','The open workshop starts at 10:00 on Friday.'],
@@ -22,6 +23,10 @@ const scenes = [
   ['Публічний анонс без MFA', 'announcement', 'no-mfa', 403, 'Policy denied'],
   ['Чинний підпис, публічний анонс', 'announcement', 'valid', 200]
 ]
+if (process.argv.includes('--obligations')) {
+  if (!process.argv.includes('--mock')) throw Error('Use --mock with --obligations')
+  scenes.splice(0,6,['Потрібне окреме погодження', 'announcement','review',403,'REVIEW_REQUIRED'])
+}
 const interactive = process.stdin.isTTY && !process.argv.includes('--auto')
 const rl = interactive && createInterface({input:process.stdin,output:process.stdout})
 try {
@@ -36,7 +41,7 @@ try {
     const headers = {'X-Demo-Trace':'1','Content-Type':'application/json'}
     if (mode !== 'missing') {
       const claims = {
-        subject:{role:'employee',department:'finance',mfa:mode !== 'no-mfa'}, managed_device:true,
+        subject:{role:'employee',department:'finance',mfa:mode !== 'no-mfa',...(mode==='review'?{require_review:true}:{})}, managed_device:true,
         document_id:id, classification, sha256, iss:'demo-editor', aud:'demo-gateway', iat:now, exp:now+60}
       let token = await new SignJWT(claims)
         .setProtectedHeader({alg:'Ed25519',typ:'demo-label+jwt',kid:'stage'}).sign(key)
@@ -51,8 +56,18 @@ try {
     const res = await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({document_id:id}),
       redirect:'error',signal:AbortSignal.timeout(25000)})
     const data = await res.json()
-    if (data.trace) printTrace(data.trace)
+    if (process.argv.includes('--obligations')) {
+      assert.equal(data.trace.comparison.v2,true)
+      assert.equal(data.trace.decision.obligations.require_review,mode==='review')
+      if (mode==='review') assert(data.trace.steps.slice(5).every(s=>s.status==='SKIP'))
+    }
+    if (process.argv.includes('--obligations') && !process.argv.includes('--full')) printObligations(data.trace)
+    else if (data.trace) printTrace(data.trace)
     console.log('HTTP',res.status,'·',data.error ?? data.response)
+    if (status === 200 && res.status === 429 && data.allow === false) {
+      console.log('Ліміт спрацював. Без повтору. Для репетиції — npm run demo:cost')
+      break
+    }
     assert.equal(res.status,status)
     assert.equal(data.allow,status === 200)
     assert.equal(data.error,error)

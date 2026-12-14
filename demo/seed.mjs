@@ -5,8 +5,8 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 const cfg = JSON.parse(readFileSync(new URL("../wrangler.live.jsonc",import.meta.url)));
 const db = cfg.d1_databases[0], bucket = cfg.r2_buckets[0].bucket_name;
-assert.equal(db.database_name, "opa-stand-labels");
-assert.equal(bucket, "opa-stand-docs");
+assert.equal(db.database_name, "demo-labels");
+assert.equal(bucket, "demo-documents");
 const token = JSON.parse(execFileSync("node_modules/.bin/wrangler",["auth","token","--json"],{encoding:"utf8"})).token;
 const base = "https://api.cloudflare.com/client/v4/accounts/"+cfg.account_id;
 async function api(path, options={}) {

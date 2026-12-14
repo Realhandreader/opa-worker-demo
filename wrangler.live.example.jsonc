@@ -7,13 +7,13 @@
   "vars": {
     "MODE": "cloudflare",
     "ACCOUNT_ID": "YOUR_ACCOUNT_ID",
-    "GATEWAY_ID": "YOUR_GATEWAY_ID"
+    "GATEWAY_ID": "demo-budget-gateway"
   },
   "account_id": "YOUR_ACCOUNT_ID",
   "d1_databases": [
     {
       "binding": "LABELS",
-      "database_name": "opa-stand-labels",
+      "database_name": "demo-labels",
       "database_id": "YOUR_DATABASE_ID",
       "remote": true
     }
@@ -21,7 +21,7 @@
   "r2_buckets": [
     {
       "binding": "DOCS",
-      "bucket_name": "opa-stand-docs",
+      "bucket_name": "demo-documents",
       "remote": true
     }
   ]

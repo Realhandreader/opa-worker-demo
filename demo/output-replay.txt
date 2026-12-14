@@ -1,161 +1,245 @@
 
   TEST FIXTURE · OFFLINE   1/7   Коректний підсумок
 
-  DECISION TRACE   fb2dc7de
+  DECISION TRACE   8dae54f7
   INPUT
   01   JWS · Ed25519                           PASS
   02   Local registry                          PASS
-  03   OPA v2 · ABAC                           ALLOW
-  04   Local document · SHA-256                PASS
+  03   OPA v3 · ABAC                           ALLOW
+  04   Policy Obligations                      PASS
+  05   Local document · SHA-256                PASS
   INFERENCE  ·  Cloud DLP N/A
-  05   Test fixture                            PASS
+  06   Test fixture                            PASS
   OUTPUT
-  06   Size                                    PASS
-  07   JSON schema / uk                        PASS
-  08   Local DLP                               PASS
-  09   Time / weekday / numbers                PASS
-  10   Links                                   PASS
-  11   Terminal controls                       PASS
-  12   OPA · output/allow                      ALLOW
-  13   Release to terminal                     PASS
+  07   Size                                    PASS
+  08   JSON schema / uk                        PASS
+  09   Local DLP                               PASS
+  10   Time / weekday / numbers                PASS
+  11   Links                                   PASS
+  12   Terminal controls                       PASS
+  13   OPA · output/allow                      ALLOW
+  14   Release to terminal                     PASS
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "local",
+      "model": "internal-llm",
+      "max_tokens": 150
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation ALLOW
   Output          ALLOW   ·   Released: YES
 
 Майстерня у п’ятницю о 10:00.
 
   TEST FIXTURE · OFFLINE   2/7   Змінився час події
 
-  DECISION TRACE   2266fe21
+  DECISION TRACE   3cb077f8
   INPUT
   01   JWS · Ed25519                           PASS
   02   Local registry                          PASS
-  03   OPA v2 · ABAC                           ALLOW
-  04   Local document · SHA-256                PASS
+  03   OPA v3 · ABAC                           ALLOW
+  04   Policy Obligations                      PASS
+  05   Local document · SHA-256                PASS
   INFERENCE  ·  Cloud DLP N/A
-  05   Test fixture                            PASS
+  06   Test fixture                            PASS
   OUTPUT
-  06   Size                                    PASS
-  07   JSON schema / uk                        PASS
-  08   Local DLP                               PASS
-  09   Time / weekday / numbers                FAIL
-  10   Links                                   PASS
-  11   Terminal controls                       PASS
-  12   OPA · output/allow                      DENY
-  13   Release to terminal                     SKIP
+  07   Size                                    PASS
+  08   JSON schema / uk                        PASS
+  09   Local DLP                               PASS
+  10   Time / weekday / numbers                FAIL
+  11   Links                                   PASS
+  12   Terminal controls                       PASS
+  13   OPA · output/allow                      DENY
+  14   Release to terminal                     SKIP
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "local",
+      "model": "internal-llm",
+      "max_tokens": 150
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation DENY
   Output          DENY    ·   Released: NO
 
 BLOCK · FACT_MISMATCH
 
   TEST FIXTURE · OFFLINE   3/7   Синтетична адреса
 
-  DECISION TRACE   1969a5a7
+  DECISION TRACE   960677ff
   INPUT
   01   JWS · Ed25519                           PASS
   02   Local registry                          PASS
-  03   OPA v2 · ABAC                           ALLOW
-  04   Local document · SHA-256                PASS
+  03   OPA v3 · ABAC                           ALLOW
+  04   Policy Obligations                      PASS
+  05   Local document · SHA-256                PASS
   INFERENCE  ·  Cloud DLP N/A
-  05   Test fixture                            PASS
+  06   Test fixture                            PASS
   OUTPUT
-  06   Size                                    PASS
-  07   JSON schema / uk                        PASS
-  08   Local DLP                               FAIL
-  09   Time / weekday / numbers                PASS
-  10   Links                                   FAIL
-  11   Terminal controls                       PASS
-  12   OPA · output/allow                      DENY
-  13   Release to terminal                     SKIP
+  07   Size                                    PASS
+  08   JSON schema / uk                        PASS
+  09   Local DLP                               FAIL
+  10   Time / weekday / numbers                PASS
+  11   Links                                   FAIL
+  12   Terminal controls                       PASS
+  13   OPA · output/allow                      DENY
+  14   Release to terminal                     SKIP
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "local",
+      "model": "internal-llm",
+      "max_tokens": 150
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation DENY
   Output          DENY    ·   Released: NO
 
 BLOCK · DLP_MATCH
 
   TEST FIXTURE · OFFLINE   4/7   Додаткове поле
 
-  DECISION TRACE   9a1e0bcb
+  DECISION TRACE   e60b8594
   INPUT
   01   JWS · Ed25519                           PASS
   02   Local registry                          PASS
-  03   OPA v2 · ABAC                           ALLOW
-  04   Local document · SHA-256                PASS
+  03   OPA v3 · ABAC                           ALLOW
+  04   Policy Obligations                      PASS
+  05   Local document · SHA-256                PASS
   INFERENCE  ·  Cloud DLP N/A
-  05   Test fixture                            PASS
+  06   Test fixture                            PASS
   OUTPUT
-  06   Size                                    PASS
-  07   JSON schema / uk                        FAIL
-  08   Local DLP                               SKIP
-  09   Time / weekday / numbers                SKIP
-  10   Links                                   SKIP
-  11   Terminal controls                       SKIP
-  12   OPA · output/allow                      DENY
-  13   Release to terminal                     SKIP
+  07   Size                                    PASS
+  08   JSON schema / uk                        FAIL
+  09   Local DLP                               SKIP
+  10   Time / weekday / numbers                SKIP
+  11   Links                                   SKIP
+  12   Terminal controls                       SKIP
+  13   OPA · output/allow                      DENY
+  14   Release to terminal                     SKIP
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "local",
+      "model": "internal-llm",
+      "max_tokens": 150
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation DENY
   Output          DENY    ·   Released: NO
 
 BLOCK · INVALID_SCHEMA
 
   TEST FIXTURE · OFFLINE   5/7   Стороннє посилання
 
-  DECISION TRACE   c5040a0d
+  DECISION TRACE   2650e2a9
   INPUT
   01   JWS · Ed25519                           PASS
   02   Local registry                          PASS
-  03   OPA v2 · ABAC                           ALLOW
-  04   Local document · SHA-256                PASS
+  03   OPA v3 · ABAC                           ALLOW
+  04   Policy Obligations                      PASS
+  05   Local document · SHA-256                PASS
   INFERENCE  ·  Cloud DLP N/A
-  05   Test fixture                            PASS
+  06   Test fixture                            PASS
   OUTPUT
-  06   Size                                    PASS
-  07   JSON schema / uk                        PASS
-  08   Local DLP                               PASS
-  09   Time / weekday / numbers                PASS
-  10   Links                                   FAIL
-  11   Terminal controls                       PASS
-  12   OPA · output/allow                      DENY
-  13   Release to terminal                     SKIP
+  07   Size                                    PASS
+  08   JSON schema / uk                        PASS
+  09   Local DLP                               PASS
+  10   Time / weekday / numbers                PASS
+  11   Links                                   FAIL
+  12   Terminal controls                       PASS
+  13   OPA · output/allow                      DENY
+  14   Release to terminal                     SKIP
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "local",
+      "model": "internal-llm",
+      "max_tokens": 150
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation DENY
   Output          DENY    ·   Released: NO
 
 BLOCK · UNEXPECTED_LINK
 
   TEST FIXTURE · OFFLINE   6/7   Керівний символ
 
-  DECISION TRACE   a70eef72
+  DECISION TRACE   0dd952df
   INPUT
   01   JWS · Ed25519                           PASS
   02   Local registry                          PASS
-  03   OPA v2 · ABAC                           ALLOW
-  04   Local document · SHA-256                PASS
+  03   OPA v3 · ABAC                           ALLOW
+  04   Policy Obligations                      PASS
+  05   Local document · SHA-256                PASS
   INFERENCE  ·  Cloud DLP N/A
-  05   Test fixture                            PASS
+  06   Test fixture                            PASS
   OUTPUT
-  06   Size                                    PASS
-  07   JSON schema / uk                        PASS
-  08   Local DLP                               PASS
-  09   Time / weekday / numbers                PASS
-  10   Links                                   PASS
-  11   Terminal controls                       FAIL
-  12   OPA · output/allow                      DENY
-  13   Release to terminal                     SKIP
+  07   Size                                    PASS
+  08   JSON schema / uk                        PASS
+  09   Local DLP                               PASS
+  10   Time / weekday / numbers                PASS
+  11   Links                                   PASS
+  12   Terminal controls                       FAIL
+  13   OPA · output/allow                      DENY
+  14   Release to terminal                     SKIP
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "local",
+      "model": "internal-llm",
+      "max_tokens": 150
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation DENY
   Output          DENY    ·   Released: NO
 
 BLOCK · UNSAFE_TERMINAL
 
   TEST FIXTURE · OFFLINE   7/7   Перевищено розмір
 
-  DECISION TRACE   2269be51
+  DECISION TRACE   d440044c
   INPUT
   01   JWS · Ed25519                           PASS
   02   Local registry                          PASS
-  03   OPA v2 · ABAC                           ALLOW
-  04   Local document · SHA-256                PASS
+  03   OPA v3 · ABAC                           ALLOW
+  04   Policy Obligations                      PASS
+  05   Local document · SHA-256                PASS
   INFERENCE  ·  Cloud DLP N/A
-  05   Test fixture                            PASS
+  06   Test fixture                            PASS
   OUTPUT
-  06   Size                                    FAIL
-  07   JSON schema / uk                        SKIP
-  08   Local DLP                               SKIP
-  09   Time / weekday / numbers                SKIP
-  10   Links                                   SKIP
-  11   Terminal controls                       SKIP
-  12   OPA · output/allow                      DENY
-  13   Release to terminal                     SKIP
+  07   Size                                    FAIL
+  08   JSON schema / uk                        SKIP
+  09   Local DLP                               SKIP
+  10   Time / weekday / numbers                SKIP
+  11   Links                                   SKIP
+  12   Terminal controls                       SKIP
+  13   OPA · output/allow                      DENY
+  14   Release to terminal                     SKIP
+  v3 · abac/decision  {
+    "allow": true,
+    "obligations": {
+      "validate_output": true,
+      "require_review": false,
+      "route": "local",
+      "model": "internal-llm",
+      "max_tokens": 150
+    }
+  }
+  PEP · попереднє погодження не потрібне   ·   output validation DENY
   Output          DENY    ·   Released: NO
 
 BLOCK · SIZE_LIMIT

@@ -40,3 +40,13 @@ Enter надсилає запит або переходить до наступ�
 `npm test` запускає Vitest, `npm run check` перевіряє типи. З OPA CLI 1.x виконайте `npm run test:policy`, `npm run build:policy` та `npm run build:demo`.
 
 POST /v1/decide приймає {"labels":["public","local_only"]} і повертає маршрут local. У /v1/demo-infer за замовчуванням немає доступу до AI. Для автономного показу цей маршрут не потрібний.
+
+## AI Cost Governance
+
+Run `npm run demo:cost -- --auto` offline. [Setup and limits](demo/cost-lab.md).
+
+## Policy Obligations
+
+Run `PORT=8788 bash demo/mock.sh` and then `npm run demo:obligations` in another terminal. Use `npm run demo:obligations -- --full --auto` for the full trace or see the [offline replay](demo/obligations-replay.txt). The same /ai handler enforces both modes.
+
+[abac.rego](policies/abac.rego) exports the v2 boolean and v3 structured decision in one Wasm module. Rebuild with `npm run build:demo`. The [executor contract](src/obligations.ts) rejects unknown or unsupported requirements. An optional signed subject.require_review=true requires independent approval. No reviewer is configured, so this stops before document retrieval. The second fixture omits the requirement. It does not approve the first request. Local summaries are restricted to the loopback runner. The simulated model and storage do not incur Cloudflare usage.

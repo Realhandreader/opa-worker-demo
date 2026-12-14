@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { SignJWT, generateKeyPair, exportJWK } from "jose";
-import gateway from "../../src/gateway";
+import {createGateway} from "../../src/gateway";
+let gateway=createGateway();
 const bytes = new TextEncoder().encode("Friday 10:00");
 const good = "Майстерня о 10:00 у п’ятницю.";
 const answer = (text:string) => Response.json({choices:[{
@@ -8,13 +9,15 @@ const answer = (text:string) => Response.json({choices:[{
 }]});
 const digest = async () => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)), b=>b.toString(16).padStart(2,"0")).join("");
 const get = vi.fn(async () => ({size:bytes.length,arrayBuffer:async()=>bytes.buffer}));
+const claim = vi.fn(async()=>({day:"2026-12-14",writes:1,reserved:310000} as object|null));
 const prepare = vi.fn((sql:string) => {
+  if(sql.startsWith("INSERT INTO cost_lab_budget")) return {bind:()=>({first:claim})};
   expect(sql).toMatch(/^SELECT /);
   return {bind:(id:string)=>({first:async()=>({
     classification:id==="announcement"?"public":"confidential", sha256:await digest()
   })})};
 });
-const env = {LABELS:{prepare} as unknown as D1Database, DOCS:{get} as unknown as R2Bucket, MODE:"cloudflare", ACCOUNT_ID:"a".repeat(32), GATEWAY_ID:"test", AI_GATEWAY_TOKEN:"fake"};
+const env = {LABELS:{prepare} as unknown as D1Database, DOCS:{get} as unknown as R2Bucket, MODE:"cloudflare", ACCOUNT_ID:"a".repeat(32), GATEWAY_ID:"demo-budget-gateway", AI_GATEWAY_TOKEN:"fake"};
 async function signed(id:string, extra = {}) {
   const keys = await generateKeyPair("Ed25519");
   const now = Math.floor(Date.now()/1000);
@@ -31,7 +34,7 @@ const call = async (body: {document_id:string}, config = env, extra = {}, omit =
     method:"POST", body:JSON.stringify(body), headers:omit ? {} : {"X-Label-JWS":token}
   }), {...config,LABEL_PUBLIC_X:x});
 };
-afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { gateway=createGateway(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 it.each([
   [{document_id:"draft"},403],
   [{document_id:"missing"},403],
@@ -49,11 +52,13 @@ it("routes approved text to the selected gateway", async () => {
   vi.stubGlobal("fetch",send);
   expect(await (await call({document_id:"announcement"})).json()).toEqual({allow:true,mode:"cloudflare",response:good});
   expect(send).toHaveBeenCalledTimes(1);
-  expect(prepare).toHaveBeenCalledTimes(1);
+  expect(prepare).toHaveBeenCalledTimes(2);
   expect(get).toHaveBeenCalledTimes(1);
   expect(get).toHaveBeenCalledWith("announcement.txt");
+  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({max_tokens:80,model:"@cf/meta/llama-3.3-70b-instruct-fp8-fast"});
+  expect(send.mock.calls[0][1].headers).toMatchObject({"cf-aig-skip-cache":"true","cf-aig-collect-log":"false"});
   expect(send.mock.calls[0][1].redirect).toBe("manual");
-  expect(send.mock.calls[0][1].headers).toMatchObject({"cf-aig-gateway-id":"test",Authorization:"Bearer fake"});
+  expect(send.mock.calls[0][1].headers).toMatchObject({"cf-aig-gateway-id":"demo-budget-gateway",Authorization:"Bearer fake"});
 });
 it("fails closed without credentials or when upstream rejects", async () => {
   const send = vi.fn().mockResolvedValue(new Response(null,{status:401}));
@@ -120,7 +125,7 @@ it.each([
   const data=await res.json();
   expect(data.trace.comparison).toEqual({v1:true,v2:status===200});
   expect(data.trace.steps.map((s:{status:string})=>s.status)).toEqual(
-    ["PASS","PASS","PASS",...(status===200?["ALLOW",...Array(6).fill("PASS")]:["DENY",...Array(6).fill("SKIP")])]);
+    ["PASS","PASS","PASS",...(status===200?["ALLOW","PASS","PASS","PASS","PASS","ALLOW",...Array(4).fill("PASS")]:["DENY",...Array(9).fill("SKIP")])]);
   expect(JSON.stringify(data.trace)).not.toContain(token);
   expect(get).toHaveBeenCalledTimes(status===200?1:0);
   expect(send).toHaveBeenCalledTimes(status===200?1:0);
@@ -184,4 +189,67 @@ it("checks the mock registry digest before evaluating ABAC",async()=>{
   expect(await res.json()).toEqual({allow:false,error:"Registry mismatch"});
   expect(prepare).not.toHaveBeenCalled();
   expect(get).not.toHaveBeenCalled();
+});
+
+it("stops before inference if D1 quota is exhausted or unavailable",async()=>{
+  const send=vi.fn();
+  vi.stubGlobal("fetch",send);
+  claim.mockResolvedValueOnce(null).mockRejectedValueOnce(Error("offline"));
+  expect((await call({document_id:"announcement"})).status).toBe(429);
+  expect((await call({document_id:"announcement"})).status).toBe(503);
+  expect(send).not.toHaveBeenCalled();
+});
+it("rejects another gateway before a write",async()=>{
+  expect((await call({document_id:"announcement"},{...env,GATEWAY_ID:"other"})).status).toBe(503);
+  expect(claim).not.toHaveBeenCalled();
+});
+it("links ABAC, D1, cost and a gateway spending refusal in one trace",async()=>{
+  const {token,x}=await signed("announcement");
+  const send=vi.fn().mockResolvedValue(Response.json({error:{message:"Spending limit exceeded"}},{status:429}));
+  vi.stubGlobal("fetch",send);
+  const res=await gateway.fetch(new Request("http://localhost/ai",{
+    method:"POST",body:JSON.stringify({document_id:"announcement"}),
+    headers:{"X-Label-JWS":token,"X-Demo-Trace":"1"}
+  }),{...env,LABEL_PUBLIC_X:x});
+  expect(res.status).toBe(429);
+  const {trace}=await res.json();
+  expect(trace.cost).toMatchObject({reason:"GATEWAY_SPEND_CAP",db:{writes:1},http:429,abac:true});
+  expect(trace.output).toEqual([]);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each([true,false])("stops signed review obligation before R2, reservation and inference (trace %s)",async enabled=>{
+  const {token,x}=await signed("announcement",{subject:{role:"employee",mfa:true,require_review:true}});
+  const send=vi.fn();
+  vi.stubGlobal("fetch",send);
+  const res=await gateway.fetch(new Request("http://localhost/ai",{
+    method:"POST",body:JSON.stringify({document_id:"announcement"}),
+    headers:{"X-Label-JWS":token,"X-Demo-Trace":enabled?"1":"0"}
+  }),{...env,LABEL_PUBLIC_X:x});
+  const data=await res.json();
+  expect(res.status).toBe(403);
+  expect(data).toMatchObject({allow:false,error:"REVIEW_REQUIRED"});
+  if(enabled) {
+    expect(data.trace.comparison.v2).toBe(true);
+    expect(data.trace.decision).toMatchObject({allow:true,obligations:{require_review:true}});
+    expect(data.trace.steps[4].status).toBe("DENY");
+    expect(data.trace.steps.slice(5).every((s:{status:string})=>s.status==="SKIP")).toBe(true);
+  } else expect(data.trace).toBeUndefined();
+  expect(get).not.toHaveBeenCalled();
+  expect(claim).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("rejects requests above the per-request reserve before a D1 write",async()=>{
+  const large = new TextEncoder().encode("x".repeat(200));
+  const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",large)), b=>b.toString(16).padStart(2,"0")).join("");
+  prepare.mockImplementationOnce(()=>({bind:()=>({first:async()=>({classification:"public",sha256})})}));
+  get.mockResolvedValueOnce({size:large.length,arrayBuffer:async()=>large.buffer});
+  const send=vi.fn();
+  vi.stubGlobal("fetch",send);
+  const res=await call({document_id:"announcement"},env,{sha256});
+  expect(res.status).toBe(429);
+  expect(await res.json()).toEqual({allow:false,error:"RESERVE_LIMIT"});
+  expect(claim).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
 });

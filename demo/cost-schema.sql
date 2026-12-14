@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS cost_lab_budget (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  day TEXT NOT NULL,
+  writes INTEGER NOT NULL CHECK (writes BETWEEN 1 AND 3),
+  reserved INTEGER NOT NULL CHECK (reserved BETWEEN 1 AND 1000000)
+);
