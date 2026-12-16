@@ -47,6 +47,8 @@ function runtime(input,overrides) {
     verify:async()=>({classification:input.resource.classification,sha256:digest(text),subject:input.subject,
       managedDevice:input.environment.managed_device}),
     lookup:()=>({classification:input.resource.classification,department:input.resource.department??'finance',sha256:digest(text),text}),
+    signals:()=>({new_location:false,unfamiliar_device:false,exposure_alert:false,mfa_age_minutes:0,requests_60s:1}),
+    policy:(input,entry)=>local.evaluate(input,entry),
     digest,evaluate,v3:()=>null,validate:()=>({allow:true,text:'approved fixture'}),
     cloudSimulation:async()=>({raw:'synthetic'}),localInference:async()=>({raw:'synthetic'}),
     ...overrides,

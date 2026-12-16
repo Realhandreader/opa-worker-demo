@@ -23,6 +23,8 @@ node demo/router-public-key.mjs
 
 ## Команди
 
+[Динамічний ризик та мінімізація даних E–H](risk-v5.md) · автономний показ через `npm run demo:routing:v5`.
+
 | Команда | Дія |
 |---|---|
 | `npm run demo:routing -- --auto` | Стара автономна репетиція A–C із тестовими відповідями |

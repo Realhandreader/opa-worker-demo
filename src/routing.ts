@@ -147,6 +147,9 @@ type Local = Extract<RoutingDecision,{route:"local"}>["obligations"];
 type Operational = Pick<RoutingInput,"allowed_models"|"available"|"capabilities"|"cost">;
 type CloudRef = Readonly<{id:string;document_id:string;sha256:string;estimate:number;obligations:Simulation}>;
 type Runtime = {
+  signals():unknown;
+  policy(input:unknown,entry:"risk/decision"|"minimize/allow"):unknown;
+  projectionProof?():Promise<string>;
   verify(token:string|null,id:string):Promise<Approval|null>;
   lookup(id:string):DocumentRecord|undefined;
   digest(text:string):string;
@@ -163,14 +166,38 @@ type Runtime = {
   localInference(text:string,op:z.infer<typeof operation>,obligations:Local):Promise<Inference>;
   validate(raw:unknown,text:string,op:z.infer<typeof operation>,role:string):Output;
 };
+const signalsSchema=z.strictObject({
+  new_location:z.boolean(),unfamiliar_device:z.boolean(),exposure_alert:z.boolean(),
+  mfa_age_minutes:uint,requests_60s:uint,
+});
+const scoreSchema=z.strictObject({
+  score:z.int().min(0).max(100),action:z.enum(["pass","local_only","review","deny"]),
+  factors:z.strictObject({internal:uint,pii:uint,new_location:uint,unfamiliar_device:uint,
+    stale_mfa:uint,burst:uint,exposure_alert:uint}),
+});
+type Score=z.infer<typeof scoreSchema>;
+type Projection={before:Score;removed:string[];target:string;digest:string};
+const registration=z.strictObject({
+  announcement:z.string().min(1).max(512),
+  contact:z.strictObject({name:z.string().min(1).max(100),email:z.email().max(254),
+    phone:z.string().regex(/^\+[0-9]{8,15}$/)}),
+});
+function assess(run:Runtime,signals:z.infer<typeof signalsSchema>,classification:string,pii:boolean) {
+  const rows=run.policy({...signals,classification,pii},"risk/decision");
+  const [{result:d}]=z.tuple([z.strictObject({result:scoreSchema})]).parse(rows);
+  const total=Math.min(100,Object.values(d.factors).reduce((a,b)=>a+b,0));
+  if(total!==d.score || d.action!==(total>=75?"deny":total>=50?"review":total>=25?"local_only":"pass"))
+    throw Error("Invalid risk result");
+  return d;
+}
 type Stage = {stage:string;status:string};
 export async function executeRouting(id:string,body:unknown,token:string|null,ops:Operational,run:Runtime) {
-  const names=["Request validation","JWS verification","Registry verification","ABAC candidates","Policy Obligations",
+  const names=["Request validation","JWS verification","Registry verification","Data minimization","Dynamic risk","ABAC candidates","Policy Obligations",
     "Risk assessment","Cloud eligibility","Local eligibility","Cloud budget","Local model health",
     "Routing decision","Inference","Output validation","Output policy","Release"];
   const stages:Stage[]=names.map(stage=>({stage,status:"SKIP"}));
   const mark=(i:number,status="PASS")=>{stages[i].status=status;};
-  const trace={id,stages,decision:null as RoutingDecision|null,wire:null as RoutingV1|null,v3:null as unknown,
+  const trace={id,stages,dynamic:null as Score|null,minimization:null as Projection|null,decision:null as RoutingDecision|null,wire:null as RoutingV1|null,v3:null as unknown,
     preview:"SKIP",
     calls:{cloud_simulated:0,cloud_real:0,local:0},cloud_spend_nusd:0 as number|null,cloudTokens:null as number|null,db:null as {writes:number;reserved:number}|null,usage:null as Usage|null,
     reason:"",output:[] as unknown[]};
@@ -193,9 +220,55 @@ export async function executeRouting(id:string,body:unknown,token:string|null,op
   } catch { return stop(2,"REGISTRY_UNAVAILABLE","ERROR"); }
   mark(2);
   const subject=routingSubject.safeParse(approval.subject);
-  if (!subject.success) return stop(3,"UNTRUSTED_SUBJECT_ATTRIBUTES");
-  if (typeof approval.managedDevice !== "boolean") return stop(3,"UNTRUSTED_DEVICE_ATTRIBUTE");
+  if (!subject.success) return stop(5,"UNTRUSTED_SUBJECT_ATTRIBUTES");
+  if (typeof approval.managedDevice !== "boolean") return stop(5,"UNTRUSTED_DEVICE_ATTRIBUTE");
   const {operation:op}=req.data;
+  let dispatchId=req.data.document_id;
+  let signals:z.infer<typeof signalsSchema>;
+  try {
+    signals=signalsSchema.parse(run.signals());
+  } catch { return stop(4,"RISK_SIGNALS_INVALID"); }
+  if(dispatchId==="registration"){
+    // An internal registration can only select an existing, independently
+    // signed public document. No new label, storage write or restoration.
+    try {
+      if(doc.classification!=="internal" || op!=="translate" || subject.data.role!=="employee" ||
+        !subject.data.mfa || subject.data.require_review || !approval.managedDevice ||
+        subject.data.department!==doc.department || !["finance","engineering"].includes(doc.department) ||
+        new TextEncoder().encode(doc.text).length>4096)
+        return stop(3,"PROJECTION_DENIED");
+      const source=registration.parse(JSON.parse(doc.text));
+      const target="announcement";
+      const candidate=run.lookup(target);
+      const proof=await run.projectionProof?.();
+      const permit=proof && await run.verify(proof,target);
+      if(!candidate || !permit || permit.classification!=="public" || candidate.classification!=="public" ||
+        candidate.sha256!=="c76ccf3347a232db41b4353559fd01f0e4454d7ded12f78a6ca762828da77b84" ||
+        permit.sha256!==candidate.sha256 || run.digest(candidate.text)!==candidate.sha256 ||
+        source.announcement!==candidate.text || permit.managedDevice!==approval.managedDevice ||
+        JSON.stringify(routingSubject.parse(permit.subject))!==JSON.stringify(subject.data))
+        return stop(3,"PROJECTION_MISMATCH");
+      const rows=run.policy({document_id:dispatchId,operation:op,classification:doc.classification,
+        department:doc.department,subject:subject.data,managed_device:approval.managedDevice,
+        target,target_class:candidate.classification,target_sha256:candidate.sha256,
+        projection_matches:true},"minimize/allow");
+      z.tuple([z.strictObject({result:z.literal(true)})]).parse(rows);
+      trace.minimization={before:assess(run,signals,doc.classification,true),
+        removed:["name","email","phone"],target,digest:candidate.sha256};
+      doc=candidate;
+      dispatchId=target;
+      mark(3);
+    } catch {return stop(3,"PROJECTION_DENIED");}
+  }
+  const pii=/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+380\d{9}|(?:\d[ -]?){13,19}|DEMO_SECRET/iu.test(doc.text.normalize("NFKC"));
+  try {trace.dynamic=assess(run,signals,doc.classification,pii);}
+  catch {return stop(4,"RISK_POLICY_INVALID","ERROR");}
+  if(pii) return stop(4,"RESIDUAL_PII");
+  if(trace.dynamic.action==="deny") return stop(4,"RISK_DENIED");
+  if(trace.dynamic.action==="review") return stop(4,"RISK_REVIEW_REQUIRED");
+  mark(4,trace.dynamic.action.toUpperCase());
+  if(trace.dynamic.action==="local_only")
+    ops={...ops,allowed_models:ops.allowed_models.filter(model=>model===localId)};
   const resource={classification:doc.classification,department:doc.department,signature_valid:true};
   const input={...ops,resource,subject:subject.data,operation:op,managed_device:approval.managedDevice,
     input_bytes:new TextEncoder().encode(doc.text).length};
@@ -205,13 +278,13 @@ export async function executeRouting(id:string,body:unknown,token:string|null,op
   } catch { /* v3 shadow only */ }
   let d:RoutingDecision;
   try { d=decideRouting(input,run.evaluate);trace.wire=toRoutingV1(d,input); }
-  catch { return stop(3,"INVALID_POLICY_DECISION","ERROR"); }
+  catch { return stop(5,"INVALID_POLICY_DECISION","ERROR"); }
   let ref:CloudRef|undefined;
   if (d.route==="cloud" && run.edge) {
     // Only the approved synthetic public document may reach the demo edge.
-    if (doc.classification!=="public" || op!=="translate" || req.data.document_id!=="announcement")
-      return stop(10,"CLOUD_DISCLOSURE_FORBIDDEN");
-    ref=Object.freeze({id,document_id:req.data.document_id,sha256:doc.sha256,
+    if (doc.classification!=="public" || op!=="translate" || dispatchId!=="announcement")
+      return stop(12,"CLOUD_DISCLOSURE_FORBIDDEN");
+    ref=Object.freeze({id,document_id:dispatchId,sha256:doc.sha256,
       estimate:input.cost.estimate,obligations:d.obligations});
     trace.decision=d;
     try {
@@ -229,36 +302,38 @@ export async function executeRouting(id:string,body:unknown,token:string|null,op
         trace.preview="PASS";
       } else {
         trace.preview="DENY";
-        return stop(10,"CLOUD_PREVIEW_DISAGREES");
+        return stop(12,"CLOUD_PREVIEW_DISAGREES");
       }
     } catch {
       trace.preview="ERROR";
-      return stop(10,"CLOUD_PREVIEW_UNAVAILABLE","ERROR");
+      return stop(12,"CLOUD_PREVIEW_UNAVAILABLE","ERROR");
     }
   }
   trace.decision=d;
-  mark(3,d.eligibility.cloud.security==="ABAC_DENIED" && d.eligibility.local.security==="ABAC_DENIED"?"DENY":"PASS");
-  mark(4,d.reason==="REVIEW_REQUIRED" || d.reason==="OBLIGATIONS_UNAVAILABLE"?"DENY":
+  mark(5,d.eligibility.cloud.security==="ABAC_DENIED" && d.eligibility.local.security==="ABAC_DENIED"?"DENY":"PASS");
+  mark(6,d.reason==="REVIEW_REQUIRED" || d.reason==="OBLIGATIONS_UNAVAILABLE"?"DENY":
     [d.eligibility.cloud.security,d.eligibility.local.security].includes("ELIGIBLE")?"PASS":"SKIP");
-  mark(5,d.risk.level.toUpperCase());
-  mark(6,d.eligibility.cloud.security);mark(7,d.eligibility.local.security);
-  mark(8,d.cost.cloud_policy);mark(9,ops.available.local?"PASS":"UNAVAILABLE");
-  mark(10,d.route.toUpperCase());trace.reason=d.reason;
+  mark(7,d.risk.level.toUpperCase());
+  mark(8,d.eligibility.cloud.security);mark(9,d.eligibility.local.security);
+  mark(10,d.cost.cloud_policy);mark(11,ops.available.local?"PASS":"UNAVAILABLE");
+  mark(12,d.route.toUpperCase());
+  trace.reason=trace.dynamic.action==="local_only" && d.reason==="MODEL_NOT_ALLOWED" ?
+    "RISK_LOCAL_ONLY" : d.reason;
   if (!d.allow) return {released:false,trace};
   if (d.route==="cloud") {
     // Privacy boundary even if a future policy or evaluator returns a bad decision.
-    if (doc.classification!=="public" || op!=="translate") return stop(11,"CLOUD_DISCLOSURE_FORBIDDEN");
+    if (doc.classification!=="public" || op!=="translate") return stop(13,"CLOUD_DISCLOSURE_FORBIDDEN");
     if (!run.edge && run.cloudPreview) {
       trace.preview="DENY";
       try {
-        const remote=parseRoutingV1(await run.cloudPreview(Object.freeze({document_id:req.data.document_id})));
+        const remote=parseRoutingV1(await run.cloudPreview(Object.freeze({document_id:dispatchId})));
         if (remote.route!=="cloud" || !remote.eligible.cloud ||
             Object.entries(d.obligations).some(([key,value])=>Object.entries(remote.obligations)
-              .find(([field])=>field===key)?.[1]!==value)) return stop(11,"CLOUD_PREVIEW_DISAGREES");
+              .find(([field])=>field===key)?.[1]!==value)) return stop(13,"CLOUD_PREVIEW_DISAGREES");
         trace.preview="PASS";
       } catch {
         trace.preview="ERROR";
-        return stop(11,"CLOUD_PREVIEW_UNAVAILABLE","ERROR");
+        return stop(13,"CLOUD_PREVIEW_UNAVAILABLE","ERROR");
       }
     }
   }
@@ -270,7 +345,7 @@ export async function executeRouting(id:string,body:unknown,token:string|null,op
   try {
     if (d.route==="cloud") {
       if (run.edge) {
-        if (!ref || trace.preview!=="PASS") return stop(11,"CLOUD_PREVIEW_REQUIRED");
+        if (!ref || trace.preview!=="PASS") return stop(13,"CLOUD_PREVIEW_REQUIRED");
         trace.calls.cloud_real++;
         trace.cloud_spend_nusd=null;
         const result=await run.edge.execute(ref);
@@ -287,18 +362,18 @@ export async function executeRouting(id:string,body:unknown,token:string|null,op
       generated=await run.localInference(doc.text,op,d.obligations);
       const usage=z.strictObject({prompt_tokens:uint,completion_tokens:uint,duration_ms:uint}).safeParse(generated.usage);
       if (usage.success) trace.usage=usage.data;
-      if (trace.usage && trace.usage.completion_tokens > d.obligations.max_tokens) return stop(11,"TOKEN_LIMIT_EXCEEDED");
+      if (trace.usage && trace.usage.completion_tokens > d.obligations.max_tokens) return stop(13,"TOKEN_LIMIT_EXCEEDED");
     }
-  } catch {return stop(11,"INFERENCE_FAILED","ERROR");}
-  mark(11,trace.calls.cloud_simulated||generated.simulated?"SIMULATED":"PASS");
+  } catch {return stop(13,"INFERENCE_FAILED","ERROR");}
+  mark(13,trace.calls.cloud_simulated||generated.simulated?"SIMULATED":"PASS");
   let checked:Output;
   try { checked=run.validate(generated.raw,doc.text,op,subject.data.role); }
-  catch {return stop(12,"OUTPUT_POLICY_UNAVAILABLE","ERROR");}
+  catch {return stop(14,"OUTPUT_POLICY_UNAVAILABLE","ERROR");}
   trace.output=checked.steps??[];
-  mark(12,checked.allow?"PASS":"FAIL");
+  mark(14,checked.allow?"PASS":"FAIL");
   if (!checked.allow || typeof checked.text!=="string" || !checked.text.trim())
-    return stop(13,checked.error??"OUTPUT_DENIED");
-  mark(13,"ALLOW");mark(14);
+    return stop(15,checked.error??"OUTPUT_DENIED");
+  mark(15,"ALLOW");mark(16);
   return {released:true,text:checked.text,trace};
 }
 

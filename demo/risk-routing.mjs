@@ -17,16 +17,21 @@ import {printRoutingTrace} from './trace.mjs';
 const hybrid=process.argv.includes('--hybrid');
 const execute=process.argv.includes('--execute');
 const show=process.argv.includes('--show');
+const v5=process.argv.includes('--v5');
 const onlyD=process.argv.includes('--internal-only');
+if(v5&&(onlyD||show)) throw Error("Choose one scenario set");
 if(onlyD&&(!process.argv.includes('--live')||hybrid)) throw Error('Use --live --internal-only');
-if ((execute||show)&&!hybrid || process.argv.slice(2).some(a=>!['--auto','--live','--hybrid','--execute','--show','--internal-only'].includes(a)))
+if ((execute||show)&&!hybrid || process.argv.slice(2).some(a=>!['--auto','--live','--hybrid','--execute','--show','--internal-only','--v5'].includes(a)))
   throw Error('Use --hybrid [--execute] [--show] [--auto]');
 const live=hybrid||process.argv.includes('--live');
 const rl=process.stdin.isTTY&&!process.argv.includes('--auto')&&createInterface({input:process.stdin,output:process.stdout});
 const digest=text=>createHash('sha256').update(text).digest('hex');
 const text='The open workshop starts at 10:00 on Friday.';
 const internalText='The internal workshop starts at 11:00 on Friday.';
+const registration=JSON.stringify({announcement:text,
+  contact:{name:'Demo Person',email:'demo@example.org',phone:'+380000000000'}});
 const docs=new Map([
+  ['registration',{classification:'internal',department:'finance',sha256:digest(registration),text:registration}],
   ['announcement',{classification:'public',department:'finance',sha256:digest(text),text}],
   ['brief',{classification:'internal',department:'finance',sha256:digest(internalText),text:internalText}]
 ]);
@@ -65,7 +70,22 @@ if(hybrid) {
   if(!show) scenes.length=1;
   else scenes.push(sceneD);
 }
+// One public projection, at most one cloud execute. Additional signals in
+// the stage scenes are synthetic and come from the executor, never the body.
+const activity=[];
+const elevated={new_location:true,mfa_age_minutes:60};
+if(v5) {
+  const record={document:'registration',remaining:10_000_000,local:true};
+  scenes.splice(0,scenes.length,
+    {...record,name:'E · Реєстрація → погоджений анонс · звичайна сесія',score:0,route:'cloud'},
+    {...record,name:'F · Нова локація та MFA годину тому',signals:elevated,score:25,route:'local'},
+    {...record,name:'G · Додатково 6 запитів за хвилину',signals:{...elevated,requests_60s:6},score:55,route:'review'},
+    {...record,name:'H · Додатково незнайомий пристрій',signals:{...elevated,requests_60s:6,unfamiliar_device:true},score:75,route:'deny'});
+  console.log('v5 · Синтетичні сигнали · Окремий підпис публічного анонсу');
+}
 const runtime={
+  policy:(input,entry)=>routing.evaluate(input,entry),
+  projectionProof:()=>signed('announcement'),
   ...(hybrid?{edge:createEdge({previewOnly:!execute})}:{}),
   verify:async(t,id)=>{const a=await verifyApproval(t,x,id);return a.error?null:a;},
   lookup:id=>docs.get(id),
@@ -84,16 +104,38 @@ try {
     console.log('\n'+s.name);
     if(rl) await rl.question('Спрогнозуй CLOUD / LOCAL / DENY, тоді натисни Enter: ');
     const health=live&&s.local?await ollama.health():{available:!live&&s.local};
-    const id=s.internal?'brief':'announcement';
+    const id=s.document??(s.internal?'brief':'announcement');
+    const now=Date.now();
+    while(activity.length&&activity[0]<=now-60_000) activity.shift();
+    activity.push(now);
+    const signals=()=>({new_location:false,unfamiliar_device:false,exposure_alert:false,
+      mfa_age_minutes:0,requests_60s:activity.length,...s.signals});
     const result=await coordinateRouting(randomUUID(),{document_id:id,operation:s.internal?'summarize':'translate'},await signed(id),{
       allowed_models:[cloudId,localId],available:{cloud:true,local:health.available&&s.local},
       capabilities:{output_validation:true,cloud_no_log:true,cloud_no_cache:true,cloud_structured:true,
         local_structured:true,cloud_max_tokens:80,local_max_tokens:150},
-      cost:{remaining:s.remaining,attempts:0,estimate:reserve(docs.get(id).text)},
-    },runtime);
+      cost:{remaining:s.remaining,attempts:0,estimate:reserve(id==='registration'?text:docs.get(id).text)},
+    },{...runtime,signals});
     printRoutingTrace(result.trace);
     if(result.released) console.log('  RELEASED · '+result.text);
     else console.log('  '+result.trace.reason);
+    if(v5) {
+      assert.equal(result.trace.dynamic?.score,s.score);
+      if(s.route==='review'||s.route==='deny'){
+        assert.equal(result.trace.reason,s.route==='review'?'RISK_REVIEW_REQUIRED':'RISK_DENIED');
+        assert.equal(result.trace.calls.cloud_real+result.trace.calls.cloud_simulated+result.trace.calls.local,0);
+        assert.equal(result.trace.preview,'SKIP');
+        continue;
+      }
+      if(s.route==='local') assert.equal(result.trace.preview,'SKIP');
+      if(!hybrid&&!live) {
+        assert.equal(result.trace.wire?.route,s.route);
+        assert.equal(result.released,true);
+        continue;
+      }
+      if(!result.trace.decision?.allow||((execute||!hybrid)&&!result.released))process.exitCode=1;
+      continue;
+    }
     if(onlyD) {
       assert.equal(result.trace.calls.cloud_real+result.trace.calls.cloud_simulated,0);
       assert.equal(result.trace.preview,'SKIP');

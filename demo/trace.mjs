@@ -53,7 +53,21 @@ export function printObligations({id,comparison,decision,steps,cost,output}) {
 // Risk routing view: only decisions, execution stages and aggregate usage.
 export function printRoutingTrace(trace) {
   console.log('\n  TRACE '+trace.id);
-  for(const [i,s] of trace.stages.entries()) console.log('  '+String(i+1).padStart(2,'0')+' '+s.stage.padEnd(25)+s.status);
+  for(const [i,s] of trace.stages.entries()) {
+    if(s.stage==="Data minimization") {
+      const m=trace.minimization;
+      if(m) {
+        console.log('  MINIMIZE · вилучено '+m.removed.join(', ')+' · локальний запис '+m.before.score+'/100');
+        console.log('  PUBLIC · '+m.target+' · JWS + SHA-256 '+m.digest.slice(0,12)+'…');
+      }
+      const d=trace.dynamic;
+      if(d) {
+        const factors=Object.entries(d.factors).filter(([,v])=>v).map(([k,v])=>k+' +'+v);
+        console.log('  v5 · '+d.score+'/100 · '+d.action.toUpperCase()+' · '+(factors.join(', ')||'базовий контекст'));
+      }
+    }
+    console.log('  '+String(i+1).padStart(2,'0')+' '+s.stage.padEnd(25)+s.status);
+  }
   if(trace.decision) {
     const d=trace.decision;
     console.log('  Risk: '+d.risk.level.toUpperCase()+' · '+d.risk.factors.join(', '));

@@ -65,7 +65,7 @@ const text='The open workshop starts at 10:00 on Friday.';
 const good=JSON.stringify({text:'Майстерня у п’ятницю о 10:00.',language:'uk'});
 const protect=(raw,s,op,role)=>inspectOutput(raw,s,op,role,i=>out.evaluate(i)[0].result===true);
 function runtime(classification='public',overrides={}) {
-  return {verify:async()=>({classification,sha256:digest(text),subject,managedDevice:true}),
+  return {...governance(),verify:async()=>({classification,sha256:digest(text),subject,managedDevice:true}),
     lookup:()=>({classification,department:'finance',sha256:digest(text),text}),digest,evaluate,
     v3:()=>null,cloudSimulation:async()=>({raw:good}),localInference:async()=>({raw:good}),
     validate:protect,...overrides};
@@ -173,3 +173,104 @@ test('D: exact event, time and weekday are required and no blocked text leaks',a
     }
   }
 })
+
+const stable={new_location:false,unfamiliar_device:false,mfa_age_minutes:0,requests_60s:1,exposure_alert:false};
+const governance=(changes={})=>({
+  signals:()=>({...stable,...changes}),
+  policy:(input,entry)=>wasm.evaluate(input,entry),
+});
+const req={document_id:'announcement',operation:'translate'};
+test('v5 thresholds narrow the same public grant before dispatch',async()=>{
+  const context={new_location:true,mfa_age_minutes:60};
+  for(const [signals,score,action,route] of [
+    [{},0,'pass','cloud'],[context,25,'local_only','local'],
+    [{...context,requests_60s:6},55,'review',undefined],
+    [{...context,requests_60s:6,unfamiliar_device:true},75,'deny',undefined],
+  ]){
+    const result=await executeRouting('trace',req,'signed',base,runtime('public',governance(signals)));
+    assert.equal(result.trace.dynamic.score,score);
+    assert.equal(result.trace.dynamic.action,action);
+    assert.equal(result.trace.wire?.route,route);
+    assert.equal(result.trace.calls.cloud_simulated,Number(route==='cloud'));
+    assert.equal(result.trace.calls.local,Number(route==='local'));
+    assert.equal(result.released,!!route);
+  }
+});
+test('v5 invalid signals, forged client context and missing Wasm fail closed',async()=>{
+  for(const [body,extra] of [[req,governance({mfa_age_minutes:-1})],[req,{policy:()=>[]}],
+    [{...req,score:0},{}],[req,{signals:undefined}]]){
+    const r=await executeRouting('trace',body,'signed',base,runtime('public',extra));
+    assert.equal(r.released,false);
+    assert.equal(r.trace.calls.cloud_simulated+r.trace.calls.local,0);
+  }
+});
+const record={announcement:text,contact:{name:'Demo Person',email:'demo@example.org',phone:'+380000000000'}};
+async function projection({data=record,proof='public-proof',owner='finance',ops=base,changes={},target=text,role=subject,edge,force=false}={}){
+  const source=JSON.stringify(data),seen=[];
+  const run=runtime('internal',{
+    ...governance(changes),edge,
+    ...(force?{policy:(input,entry)=>entry==='minimize/allow'?[{result:true}]:wasm.evaluate(input,entry)}:{}),
+    projectionProof:async()=>proof,
+    verify:async(t,id)=>id==='registration'?{classification:'internal',sha256:digest(source),subject:role,managedDevice:true}:
+      t==='public-proof'?{classification:'public',sha256:digest(target),subject,managedDevice:true}:null,
+    lookup:id=>id==='registration'?{classification:'internal',sha256:digest(source),department:owner,text:source}:
+      {classification:'public',sha256:digest(target),department:'finance',text:target},
+    localInference:async s=>{seen.push(s);return {raw:good}},
+  });
+  const r=await executeRouting('trace',{document_id:'registration',operation:'translate'},'source-proof',ops,run);
+  for(const value of [...Object.values(record.contact),digest(source),'source-proof']) assert.ok(!JSON.stringify(r).includes(value));
+  return {r,seen};
+}
+test('v5 projection drops contact fields before local inference and retains contextual factors',async()=>{
+  const {r,seen}=await projection({changes:{new_location:true,mfa_age_minutes:60}});
+  assert.deepEqual(seen,[text]);
+  assert.equal(r.trace.minimization.before.score,75);
+  assert.equal(r.trace.dynamic.score,25);
+  assert.equal(r.released,true);
+});
+test('v5 only the separately approved reference reaches preview',async()=>{
+  const refs=[];
+  const {r}=await projection({edge:{previewOnly:true,preview:async ref=>{
+    refs.push(ref);
+    return {decision:JSON.parse(await readFile('demo/cloud-contract.json','utf8')).results[0].decision,budgetBlocked:false};
+  }}});
+  assert.equal(r.trace.preview,'PASS');
+  assert.deepEqual(refs.map(x=>[x.document_id,x.sha256]),[['announcement',digest(text)]]);
+  assert.doesNotMatch(JSON.stringify(refs),/registration|contact|example.org|Demo Person/);
+});
+test('v5 refuses unmatched, unsigned, unauthorized or unexpected projections',async()=>{
+  for(const args of [{proof:'invalid'},{owner:'engineering'},{data:{...record,notes:'private'}},
+    {role:{...subject,mfa:false}},{role:{...subject,require_review:true}},
+    {data:{...record,announcement:'changed'}},{target:'changed',data:{...record,announcement:'changed'}}]){
+    const {r}=await projection(args);
+    assert.equal(r.released,false);
+    assert.equal(r.trace.calls.cloud_simulated+r.trace.calls.local,0);
+  }
+});
+
+test('v5 blocks residual personal data before model calls',async()=>{
+  const body=text+' demo@example.org';
+  const r=await executeRouting('trace',req,'signed',base,runtime('public',{
+    verify:async()=>({classification:'public',sha256:digest(body),subject,managedDevice:true}),
+    lookup:()=>({text:body,department:'finance',classification:'public',sha256:digest(body)}),
+  }));
+  assert.equal(r.trace.reason,'RESIDUAL_PII');
+  assert.equal(r.trace.calls.local+r.trace.calls.cloud_simulated,0);
+  assert.equal(r.trace.stages.find(s=>s.stage==='ABAC candidates').status,'SKIP');
+  assert.doesNotMatch(JSON.stringify(r),/example.org/);
+});
+test('v5 never opens a new route if local model is unavailable, excluded or MFA is missing',async()=>{
+  for(const options of [{available:{cloud:true,local:false}},{allowed_models:[cloudId]},{mfa:false}]){
+    const r=await executeRouting('trace',req,'signed',{...base,...options},runtime('public',{
+      ...governance({exposure_alert:true}),
+      verify:async()=>({classification:'public',sha256:digest(text),subject:{...subject,mfa:options.mfa??true},managedDevice:true}),
+    }));
+    assert.equal(r.released,false);
+    assert.equal(r.trace.calls.local+r.trace.calls.cloud_simulated,0);
+  }
+});
+test('v5 rejects a forged minimization permit for a changed public target',async()=>{
+  const {r}=await projection({target:'changed',data:{...record,announcement:'changed'},force:true});
+  assert.equal(r.trace.calls.cloud_simulated+r.trace.calls.local,0);
+  assert.equal(r.released,false);
+});
